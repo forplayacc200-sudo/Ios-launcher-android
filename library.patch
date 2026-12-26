@@ -1,3 +1,146 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 2f43e59..06ab8e2 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -51,8 +51,6 @@
+             android:launchMode="singleTask"
+             android:resizeableActivity="true"
+             android:resumeWhilePausing="true"
+-            android:screenOrientation="portrait"
+-            tools:ignore="LockedOrientationActivity"
+             android:stateNotNeeded="true"
+             android:windowSoftInputMode="adjustResize">
+             <intent-filter>
+diff --git a/app/src/main/java/com/example/expressivelauncher/LauncherViewModel.kt b/app/src/main/java/com/example/expressivelauncher/LauncherViewModel.kt
+index c22ba46..757b522 100644
+--- a/app/src/main/java/com/example/expressivelauncher/LauncherViewModel.kt
++++ b/app/src/main/java/com/example/expressivelauncher/LauncherViewModel.kt
+@@ -66,6 +66,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
+                 layout.seeded = true
+             }
+             if (!existing) syncClock()
++            // Fill the home pages with every visible app, once (iOS style)
++            val fillPrefs = getApplication<android.app.Application>()
++                .getSharedPreferences("home_fill", android.content.Context.MODE_PRIVATE)
++            if (!fillPrefs.getBoolean("done", false) && repo.apps.value.isNotEmpty()) {
++                val hidden = settings.value.hiddenApps
++                addApps(repo.apps.value.filter { it.key !in hidden })
++                fillPrefs.edit().putBoolean("done", true).apply()
++            }
+             settings.map { it.clockStyle }.distinctUntilChanged().drop(1).collect { syncClock() }
+         }
+         viewModelScope.launch {
+@@ -645,7 +653,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
+             }
+             // Верхние ряды заняты часами, поэтому иконки кладём ближе к низу сетки
+             home.forEachIndexed { i, a ->
+-                list = list + HomeItem(newId(), ItemType.APP, 0, i % s.columns, s.rows - 1 - i / s.columns, appKey = a.key)
++                list = list + HomeItem(newId(), ItemType.APP, 0, i % s.columns, i / s.columns, appKey = a.key)
+             }
+             list
+         }
+diff --git a/app/src/main/java/com/example/expressivelauncher/MainActivity.kt b/app/src/main/java/com/example/expressivelauncher/MainActivity.kt
+index 22600ff..197c756 100644
+--- a/app/src/main/java/com/example/expressivelauncher/MainActivity.kt
++++ b/app/src/main/java/com/example/expressivelauncher/MainActivity.kt
+@@ -299,6 +299,11 @@ class MainActivity : ComponentActivity(), HomeActions {
+             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+         )
+         super.onCreate(savedInstanceState)
++        requestedOrientation = if (resources.configuration.smallestScreenWidthDp >= 600) {
++            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER
++        } else {
++            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++        }
+         val initialLockOn = usesLauncherLockScreen()
+         setShowWhenLocked(initialLockOn)
+         if (initialLockOn && displayPower.isInteractive && keyguard.isKeyguardLocked) {
+diff --git a/app/src/main/java/com/example/expressivelauncher/data/Models.kt b/app/src/main/java/com/example/expressivelauncher/data/Models.kt
+index 24f885d..9c38c0d 100644
+--- a/app/src/main/java/com/example/expressivelauncher/data/Models.kt
++++ b/app/src/main/java/com/example/expressivelauncher/data/Models.kt
+@@ -247,9 +247,9 @@ data class Settings(
+     val labelScale: Float = 1f,
+     val showBadges: Boolean = true,
+     // Рабочий стол
+-    val columns: Int = 5,
++    val columns: Int = 4,
+     val rows: Int = 6,
+-    val dockCount: Int = 5,
++    val dockCount: Int = 4,
+     val showDock: Boolean = true,
+     val dockBackground: Boolean = true,
+     val dockOpacity: Float = 0.82f,
+@@ -257,13 +257,13 @@ data class Settings(
+     val dockHeight: Int = 84,
+     val gridPadding: Int = 0,
+     val labelLines: Int = 1,
+-    val clockStyle: ClockStyle = ClockStyle.BIG,
++    val clockStyle: ClockStyle = ClockStyle.OFF,
+     val clockAlign: ClockAlign = ClockAlign.START,
+     val clockScale: Float = 1f,
+     val showDate: Boolean = true,
+     val showBattery: Boolean = true,
+     val showSearchPill: Boolean = true,
+-    val searchGoogle: Boolean = true, // строка поиска открывает поиск Google, а не поиск по приложениям
++    val searchGoogle: Boolean = false, // строка поиска открывает поиск Google, а не поиск по приложениям
+     val searchButtons: List<String> = listOf("voice", "lens", "ai_mode"), // кнопки справа в строке поиска
+     val lockLayout: Boolean = false,
+     val autoAddNewApps: Boolean = false,
+@@ -287,8 +287,8 @@ data class Settings(
+     val hiddenApps: Set<String> = emptySet(),
+     // Жесты
+     val lockScreen: LockScreenOptions = LockScreenOptions(),
+-    val swipeUp: GestureAction = GestureAction.DRAWER,
+-    val swipeDown: GestureAction = GestureAction.NOTIFICATIONS,
++    val swipeUp: GestureAction = GestureAction.NONE,
++    val swipeDown: GestureAction = GestureAction.SEARCH,
+     val doubleTap: GestureAction = GestureAction.LOCK,
+     // Прочее
+     val haptics: Boolean = true,
+@@ -299,7 +299,7 @@ data class Settings(
+     val hapticDrawer: Boolean = true,
+     val searchEngine: Int = 0,
+     // Кумо
+-    val aiAssistantEnabled: Boolean = true,
++    val aiAssistantEnabled: Boolean = false,
+     val aiCharacterStyle: AiCharacterStyle = AiCharacterStyle.CLASSIC_BLUE,
+     val aiVoiceAutoSpeak: Boolean = true,
+     val aiAutoListenOnOpen: Boolean = true,
+diff --git a/app/src/main/java/com/example/expressivelauncher/data/SettingsStore.kt b/app/src/main/java/com/example/expressivelauncher/data/SettingsStore.kt
+index a48d048..62a4d89 100644
+--- a/app/src/main/java/com/example/expressivelauncher/data/SettingsStore.kt
++++ b/app/src/main/java/com/example/expressivelauncher/data/SettingsStore.kt
+@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
+ /** Настройки в SharedPreferences; чтение один раз, дальше — StateFlow. */
+ class SettingsStore(context: Context) {
+     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
++    private val isTablet = context.resources.configuration.smallestScreenWidthDp >= 600
+     /** На слабых устройствах по умолчанию облегчённая тема: без размытия и пружин. */
+     private val defaultStyle = if (
+         (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+@@ -68,7 +69,7 @@ class SettingsStore(context: Context) {
+         // Сохранённый старый выбор один раз сбрасываем на «Авто», чтобы значки не стали невидимыми.
+         val fgMigrated = prefs.getBoolean("themedIconFgMigrated", false)
+         return Settings(
+-            style = enumOf("style", defaultStyle),
++            style = enumOf("style", com.example.expressivelauncher.data.LauncherStyle.LIQUID_GLASS),
+             glassFluidity = prefs.getFloat(
+                 "glassFluidityV2",
+                 prefs.getFloat("glassFluidity", 1f).takeUnless { it == 1f } ?: d.glassFluidity,
+@@ -139,9 +140,9 @@ class SettingsStore(context: Context) {
+             showHomeLabels = prefs.getBoolean("showHomeLabels", d.showHomeLabels),
+             labelScale = prefs.getFloat("labelScale", d.labelScale),
+             showBadges = prefs.getBoolean("showBadges", d.showBadges),
+-            columns = prefs.getInt("columns", d.columns),
+-            rows = prefs.getInt("rows", d.rows),
+-            dockCount = prefs.getInt("dockCount", d.dockCount),
++            columns = prefs.getInt("columns", if (isTablet) 6 else d.columns),
++            rows = prefs.getInt("rows", if (isTablet) 5 else d.rows),
++            dockCount = prefs.getInt("dockCount", if (isTablet) 6 else d.dockCount),
+             showDock = prefs.getBoolean("showDock", d.showDock),
+             dockBackground = prefs.getBoolean("dockBackground", d.dockBackground),
+             dockOpacity = prefs.getFloat("dockOpacity", d.dockOpacity),
 diff --git a/app/src/main/java/com/example/expressivelauncher/ui/home/HomeScreen.kt b/app/src/main/java/com/example/expressivelauncher/ui/home/HomeScreen.kt
 index 8465a4b..b9c7084 100644
 --- a/app/src/main/java/com/example/expressivelauncher/ui/home/HomeScreen.kt
