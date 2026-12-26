@@ -4,14 +4,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with: { path: mine }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: |
-          git clone https://github.com/kotlalipopus/Expressive-launcher .
+          git clone https://github.com/kotlalipopus/Expressive-launcher src
+          cd src
           git checkout e02d86a6428cf0229bfc492355165d9eb845d653
+          git apply ../mine/library.patch
           M=app/src/main/AndroidManifest.xml
-          grep -q xmlns:tools $M || sed -i '0,/<manifest/s//<manifest xmlns:tools="http:\/\/schemas.android.com\/tools"/' $M
           sed -i -E 's/(android\.permission\.(INTERNET|RECORD_AUDIO)")/\1 tools:node="remove"/' $M
+          sed -i 's/applicationId = "com.example.expressivelauncher"/applicationId = "com.example.expressivelauncher.mine"/' app/build.gradle.kts
           bash gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
-        with: { name: expressive-apk, path: app/build/outputs/apk/release/*.apk }
+        with: { name: expressive-apk, path: src/app/build/outputs/apk/release/*.apk }
