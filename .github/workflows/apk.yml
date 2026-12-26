@@ -4,11 +4,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.13' }
-      - run: unzip -o driftway*.zip -d app && gradle -p app assembleDebug --no-daemon
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          git clone https://github.com/kotlalipopus/Expressive-launcher .
+          git checkout e02d86a6428cf0229bfc492355165d9eb845d653
+          M=app/src/main/AndroidManifest.xml
+          grep -q xmlns:tools $M || sed -i '0,/<manifest/s//<manifest xmlns:tools="http:\/\/schemas.android.com\/tools"/' $M
+          sed -i -E 's/(android\.permission\.(INTERNET|RECORD_AUDIO)")/\1 tools:node="remove"/' $M
+          bash gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
-        with: { name: driftway-apk, path: app/build/outputs/apk/debug/*.apk }
+        with: { name: expressive-apk, path: app/build/outputs/apk/release/*.apk }
