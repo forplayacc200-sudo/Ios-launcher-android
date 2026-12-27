@@ -13,7 +13,23 @@ jobs:
           cd src
           git checkout e02d86a6428cf0229bfc492355165d9eb845d653
           git apply ../mine/library.patch
+          D=app/src/main/java/com/example/expressivelauncher/data
+          sed -i 's/LauncherStyle\.LIQUID_GLASS),$/LauncherStyle.LITE),/' $D/SettingsStore.kt
+          sed -i 's/HomeOpenAnim\.PIXEL else HomeOpenAnim\.OFF/HomeOpenAnim.OFF else HomeOpenAnim.OFF/' $D/SettingsStore.kt
+          sed -i 's/val liteIconShape: IconShape = IconShape\.CIRCLE/val liteIconShape: IconShape = IconShape.CONTINUOUS/' $D/Models.kt
+          sed -i 's/val motion: MotionStyle = MotionStyle\.EXPRESSIVE/val motion: MotionStyle = MotionStyle.STANDARD/' $D/Models.kt
+          sed -i 's/PageTransition = PageTransition\.DEPTH/PageTransition = PageTransition.SLIDE/' $D/Models.kt
+          sed -i 's/val autoAddNewApps: Boolean = false/val autoAddNewApps: Boolean = true/' $D/Models.kt
+          sed -i 's/val searchButtons: List<String> = listOf("voice", "lens", "ai_mode")/val searchButtons: List<String> = emptyList()/' $D/Models.kt
+          sed -i 's/val dockOpacity: Float = 0\.82f/val dockOpacity: Float = 0.6f/' $D/Models.kt
+          sed -i 's/val doubleTap: GestureAction = GestureAction\.LOCK/val doubleTap: GestureAction = GestureAction.NONE/' $D/Models.kt
+          P=app/src/main/java/com/example/expressivelauncher
+          sed -i '/val glassLib =/s/SDK_INT >= 33/SDK_INT >= 999/' $P/MainActivity.kt
+          sed -i '/val canRefractHome =/s/SDK_INT >= 33/SDK_INT >= 999/' $P/ui/home/HomeScreen.kt
+          sed -i 's/blur = settings\.blurBackground && !lite/blur = false/' $P/MainActivity.kt $P/LockScreenActivity.kt
+          sed -i 's/if (!s\.blurBackground || s\.blurStrength <= 0f) 0$/if (true) 0/' $P/ui/home/HomeScreen.kt
           M=app/src/main/AndroidManifest.xml
+          sed -i 's/val iconShape: IconShape = IconShape\.COOKIE_9/val iconShape: IconShape = IconShape.CONTINUOUS/' $D/Models.kt
           sed -i -E 's/(android\.permission\.(INTERNET|RECORD_AUDIO)")/\1 tools:node="remove"/' $M
           sed -i 's/applicationId = "com.example.expressivelauncher"/applicationId = "com.example.expressivelauncher.mine"/' app/build.gradle.kts
           bash gradlew assembleRelease --no-daemon
