@@ -11,11 +11,8 @@ jobs:
       - run: |
           git clone https://github.com/kotlalipopus/Expressive-launcher src
           cd src
-          git checkout e02d86a6428cf0229bfc492355165d9eb845d653
+          git checkout 85ebe06292d2f8a8e3ed7c2dc9c795ac6b918d5d
           git apply ../mine/library.patch
-          M=app/src/main/AndroidManifest.xml
-          sed -i -E 's/(android\.permission\.(INTERNET|RECORD_AUDIO)")/\1 tools:node="remove"/' $M
-          sed -i 's/applicationId = "com.example.expressivelauncher"/applicationId = "com.example.expressivelauncher.mine"/' app/build.gradle.kts
           bash gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: expressive-apk, path: src/app/build/outputs/apk/release/*.apk }
